@@ -24,6 +24,10 @@ on:
           - sunset-creator
           - violet-ai
           - editorial-paper
+      chat_id:
+        description: 'Chat ID Telegram opsional untuk kirim hasil tes langsung'
+        required: false
+        default: ''
 
 jobs:
   render:
@@ -71,12 +75,15 @@ jobs:
           CLIENT_PAYLOAD_JSON: ${{ toJson(github.event.client_payload) }}
         run: node -e "require('fs').writeFileSync('/tmp/render-payload.json', process.env.CLIENT_PAYLOAD_JSON || '{}')"
 
-      - name: Render Sobi video & send callback to n8n
+      - name: Render Sobi video & send directly to Telegram
         env:
           REMOTION_CONCURRENCY: '2'
           MANUAL_TOPIC: ${{ inputs.topic }}
           MANUAL_CAMPUS_NAME: ${{ inputs.campus_name }}
           MANUAL_THEME: ${{ inputs.theme }}
+          MANUAL_CHAT_ID: ${{ inputs.chat_id }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_TOKENS_JSON: ${{ secrets.TELEGRAM_TOKENS_JSON }}
           TTS_PROVIDER: ${{ secrets.TTS_PROVIDER }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_TTS_VOICE: ${{ secrets.GEMINI_TTS_VOICE }}

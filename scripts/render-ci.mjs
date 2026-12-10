@@ -10,6 +10,7 @@ const BUNDLE_DIR = path.resolve(process.env.BUNDLE_DIR || path.join(ROOT, 'build
 const OUT_DIR = path.resolve(process.env.OUT_DIR || path.join(ROOT, 'out'));
 const REMOTION_CLI = path.join(ROOT, 'node_modules', '@remotion', 'cli', 'remotion-cli.js');
 const CONCURRENCY = Number(process.env.REMOTION_CONCURRENCY || 2);
+const TELEGRAM_API_BASE = (process.env.TELEGRAM_API_BASE || 'https://api.telegram.org').replace(/\/+$/, '');
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -18,6 +19,40 @@ function sleep(ms) {
 function getArgValue(prefix) {
   const found = process.argv.find((a) => a.startsWith(prefix));
   return found ? found.slice(prefix.length) : '';
+}
+
+function redactTokens(str) {
+  return String(str || '').replace(/bot\d+:[A-Za-z0-9_-]+/g, 'bot<REDACTED>');
+}
+
+function resolveTelegramToken(campusId, payloadToken) {
+  let token = '';
+  const mapRaw = (process.env.TELEGRAM_TOKENS_JSON || '').trim();
+  if (mapRaw) {
+    try {
+      const parsed = JSON.parse(mapRaw);
+      if (parsed && typeof parsed === 'object') {
+        const candidate = parsed[campusId] || parsed.default || '';
+        if (typeof candidate === 'string' && candidate.trim()) {
+          token = candidate.trim();
+        }
+      }
+    } catch {
+      console.warn('[render-ci] Invalid JSON in TELEGRAM_TOKENS_JSON; ignoring map.');
+    }
+  }
+
+  if (!token) {
+    token = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+  }
+  if (!token && typeof payloadToken === 'string') {
+    token = payloadToken.trim();
+  }
+
+  if (token && process.env.GITHUB_ACTIONS === 'true') {
+    console.log(`::add-mask::${token}`);
+  }
+  return token;
 }
 
 function detectChromeExecutable() {
@@ -40,21 +75,23 @@ function buildManualTestPlan() {
   const topic = (process.env.MANUAL_TOPIC || 'Pentingnya kuliah di tempat yang tepat').trim();
   const campusName = (process.env.MANUAL_CAMPUS_NAME || 'UBSI Kampus Margonda').trim();
   const rawTheme = (process.env.MANUAL_THEME || 'auto').trim();
+  const rawChatId = (process.env.MANUAL_CHAT_ID || '').trim();
 
   return {
     jobId: `gh-manual-${crypto.randomBytes(3).toString('hex')}`,
-    chatId: null,
-    campusId: 'gh-manual',
+    chatId: rawChatId || null,
+    campusId: 'ubsi-margonda',
     campusName,
     campusCity: '',
     callbackUrl: '',
     callbackToken: '',
+    telegramToken: '',
     ttsProvider: undefined,
     plan: {
       title: topic,
       brand: 'Kuliahbsiaja',
       ...(rawTheme && rawTheme !== 'auto' ? { theme: rawTheme } : {}),
-      campusId: 'gh-manual',
+      campusId: 'ubsi-margonda',
       campusName,
       showMascot: true,
       scenes: [
@@ -110,15 +147,17 @@ function loadJobPayload() {
           const jobId =
             (typeof parsed.jobId === 'string' && parsed.jobId.replace(/[^a-zA-Z0-9_-]/g, '')) ||
             `${campusId}-${crypto.randomBytes(4).toString('hex')}`;
+          const manualChatId = (process.env.MANUAL_CHAT_ID || '').trim();
 
           return {
             jobId,
-            chatId: parsed.chatId ?? null,
+            chatId: parsed.chatId ?? (manualChatId || null),
             campusId,
             campusName,
             campusCity,
             callbackUrl: typeof parsed.callbackUrl === 'string' ? parsed.callbackUrl.trim() : '',
             callbackToken: typeof parsed.callbackToken === 'string' ? parsed.callbackToken.trim() : '',
+            telegramToken: typeof parsed.telegramToken === 'string' ? parsed.telegramToken.trim() : '',
             ttsProvider:
               typeof (parsed.ttsProvider || parsed.plan.ttsProvider) === 'string'
                 ? String(parsed.ttsProvider || parsed.plan.ttsProvider).trim()
@@ -133,7 +172,9 @@ function loadJobPayload() {
         }
       }
     } catch (err) {
-      console.warn(`[render-ci] Failed parsing payload file "${payloadFile}": ${err.message}. Falling back to manual plan.`);
+      console.warn(
+        `[render-ci] Failed parsing payload file "${payloadFile}": ${redactTokens(err.message)}. Falling back to manual plan.`
+      );
     }
   }
   return buildManualTestPlan();
@@ -172,6 +213,67 @@ function startMediaServer(workDir) {
   });
 }
 
+async function sendTelegramVideo({ token, chatId, mp4Path, jobId, caption }) {
+  const mp4Buffer = fs.readFileSync(mp4Path);
+  const url = `${TELEGRAM_API_BASE}/bot${token}/sendVideo`;
+  const maxAttempts = 2;
+  let lastErr;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(new Error('Telegram sendVideo timed out after 60000ms')), 60000);
+    try {
+      const form = new FormData();
+      form.append('chat_id', String(chatId));
+      form.append('caption', caption);
+      form.append('supports_streaming', 'true');
+      form.append('video', new Blob([mp4Buffer], { type: 'video/mp4' }), `${jobId}.mp4`);
+
+      const res = await fetch(url, {
+        method: 'POST',
+        body: form,
+        signal: controller.signal,
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok) {
+        const desc = json?.description || `HTTP ${res.status}`;
+        throw new Error(`Telegram sendVideo failed: ${desc}`);
+      }
+      console.log(`[render-ci] Video delivered directly to Telegram chat ${chatId} (message_id=${json?.result?.message_id ?? '?'})`);
+      return;
+    } catch (err) {
+      lastErr = err;
+      console.warn(`[render-ci] Telegram sendVideo attempt ${attempt}/${maxAttempts} failed: ${redactTokens(err.message)}`);
+      if (attempt < maxAttempts) {
+        await sleep(1500);
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw lastErr;
+}
+
+async function sendTelegramMessage({ token, chatId, text }) {
+  const url = `${TELEGRAM_API_BASE}/bot${token}/sendMessage`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error('Telegram sendMessage timed out after 20000ms')), 20000);
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: String(chatId), text }),
+      signal: controller.signal,
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.ok) {
+      throw new Error(`Telegram sendMessage failed: ${json?.description || `HTTP ${res.status}`}`);
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function postCallbackWithRetry(callbackUrl, callbackToken, buildForm) {
   if (!callbackUrl) return;
   const maxAttempts = 2;
@@ -198,7 +300,7 @@ async function postCallbackWithRetry(callbackUrl, callbackToken, buildForm) {
       return;
     } catch (err) {
       lastErr = err;
-      console.warn(`[render-ci] Callback attempt ${attempt}/${maxAttempts} failed: ${err.message}`);
+      console.warn(`[render-ci] Callback attempt ${attempt}/${maxAttempts} failed: ${redactTokens(err.message)}`);
       if (attempt < maxAttempts) {
         await sleep(1500);
       }
@@ -218,6 +320,7 @@ async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
   const job = loadJobPayload();
+  const telegramToken = resolveTelegramToken(job.campusId, job.telegramToken);
   const chromeExecutable = detectChromeExecutable();
   console.log(
     `[render-ci] Starting job "${job.jobId}" (${job.plan.scenes.length} scenes) | Campus: ${job.campusName || job.campusId} | Browser: ${chromeExecutable || 'remotion-default'}`
@@ -245,7 +348,15 @@ async function main() {
       `[render-ci] Render complete: ${outMp4} (${(result.sizeBytes / 1024 / 1024).toFixed(2)} MB, ${result.durationSec}s)`
     );
 
-    if (job.callbackUrl) {
+    if (telegramToken && job.chatId) {
+      await sendTelegramVideo({
+        token: telegramToken,
+        chatId: job.chatId,
+        mp4Path: result.finalMp4Path,
+        jobId: job.jobId,
+        caption: `✅ [${result.campusName || job.campusId}] ${result.title} (${result.durationSec}s)`,
+      });
+    } else if (job.callbackUrl) {
       const mp4Buffer = fs.readFileSync(result.finalMp4Path);
       await postCallbackWithRetry(job.callbackUrl, job.callbackToken, () => {
         const form = new FormData();
@@ -261,11 +372,24 @@ async function main() {
         form.append('data', new Blob([mp4Buffer], { type: 'video/mp4' }), `${job.jobId}.mp4`);
         return form;
       });
+    } else {
+      console.log('[render-ci] No Telegram token/chatId or callbackUrl provided; saved MP4 as artifact only.');
     }
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    console.error(`[render-ci] Job "${job.jobId}" failed:`, err);
-    if (job.callbackUrl) {
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    const safeMsg = redactTokens(rawMsg);
+    console.error(`[render-ci] Job "${job.jobId}" failed: ${safeMsg}`);
+    if (telegramToken && job.chatId) {
+      try {
+        await sendTelegramMessage({
+          token: telegramToken,
+          chatId: job.chatId,
+          text: `❌ [${job.campusName || job.campusId}] Render gagal: ${safeMsg.slice(0, 500)}`,
+        });
+      } catch (tgErr) {
+        console.error('[render-ci] Failed sending Telegram error message:', redactTokens(tgErr.message));
+      }
+    } else if (job.callbackUrl) {
       try {
         await postCallbackWithRetry(job.callbackUrl, job.callbackToken, () => {
           const form = new FormData();
@@ -274,11 +398,11 @@ async function main() {
           form.append('campusId', String(job.campusId));
           form.append('campusName', String(job.campusName || ''));
           form.append('chatId', job.chatId !== null && job.chatId !== undefined ? String(job.chatId) : '');
-          form.append('error', msg);
+          form.append('error', safeMsg);
           return form;
         });
       } catch (cbErr) {
-        console.error('[render-ci] Failed reporting error to callback:', cbErr.message);
+        console.error('[render-ci] Failed reporting error to callback:', redactTokens(cbErr.message));
       }
     }
     process.exitCode = 1;
@@ -289,6 +413,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('[render-ci] Fatal error:', err);
+  console.error('[render-ci] Fatal error:', redactTokens(err instanceof Error ? err.message : String(err)));
   process.exit(1);
 });

@@ -110,18 +110,6 @@
               "name": "githubRepo",
               "value": "sobi-video-worker",
               "type": "string"
-            },
-            {
-              "id": "cfg-callback",
-              "name": "callbackUrl",
-              "value": "https://n8n.digitalspacehub.cloud/webhook/video-ready-gh",
-              "type": "string"
-            },
-            {
-              "id": "cfg-cb-token",
-              "name": "callbackToken",
-              "value": "93ac27ef23559831e89fb636ab02f7de",
-              "type": "string"
             }
           ]
         },
@@ -202,7 +190,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const rawText = $input.first().json?.candidates?.[0]?.content?.parts?.[0]?.text;\nif (!rawText) {\n  throw new Error('Gemini tidak mengembalikan output JSON.');\n}\nconst cleaned = rawText.replace(/^```json\\s*|```$/g, '').trim();\nconst plan = JSON.parse(cleaned);\nif (!Array.isArray(plan.scenes) || plan.scenes.length === 0) {\n  throw new Error('Field scenes kosong pada JSON Gemini.');\n}\nconst cfg = $('Set: Campus Config').first().json;\nconst chatId = $('Telegram Trigger').first().json.message.chat.id;\nconst jobId = `${cfg.campusId}-${Date.now().toString(36)}`;\nplan.campusId = cfg.campusId;\nplan.campusName = cfg.campusName;\nplan.campusCity = cfg.campusCity;\nplan.brand = plan.brand || cfg.brand;\nconst dispatchBody = {\n  event_type: 'render-video',\n  client_payload: {\n    jobId,\n    chatId,\n    campusId: cfg.campusId,\n    campusName: cfg.campusName,\n    campusCity: cfg.campusCity,\n    callbackUrl: cfg.callbackUrl,\n    callbackToken: cfg.callbackToken,\n    plan\n  }\n};\nreturn [{ json: { jobId, chatId, cfg, plan, dispatchBody } }];"
+        "jsCode": "const rawText = $input.first().json?.candidates?.[0]?.content?.parts?.[0]?.text;\nif (!rawText) {\n  throw new Error('Gemini tidak mengembalikan output JSON.');\n}\nconst cleaned = rawText.replace(/^```json\\s*|```$/g, '').trim();\nconst plan = JSON.parse(cleaned);\nif (!Array.isArray(plan.scenes) || plan.scenes.length === 0) {\n  throw new Error('Field scenes kosong pada JSON Gemini.');\n}\nconst cfg = $('Set: Campus Config').first().json;\nconst chatId = $('Telegram Trigger').first().json.message.chat.id;\nconst jobId = `${cfg.campusId}-${Date.now().toString(36)}`;\nplan.campusId = cfg.campusId;\nplan.campusName = cfg.campusName;\nplan.campusCity = cfg.campusCity;\nplan.brand = plan.brand || cfg.brand;\nconst dispatchBody = {\n  event_type: 'render-video',\n  client_payload: {\n    jobId,\n    chatId,\n    campusId: cfg.campusId,\n    campusName: cfg.campusName,\n    campusCity: cfg.campusCity,\n    plan\n  }\n};\nreturn [{ json: { jobId, chatId, cfg, plan, dispatchBody } }];"
       },
       "id": "node-gh-parse-plan",
       "name": "Code: Parse Storyboard",
@@ -255,7 +243,7 @@
     {
       "parameters": {
         "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
-        "text": "={{ '🚀 [' + $('Code: Parse Storyboard').item.json.cfg.campusName + '] Render dikirim ke GitHub Actions (ID: ' + $('Code: Parse Storyboard').item.json.jobId + '). Estimasi siap: ±2–4 menit.' }}",
+        "text": "={{ '🚀 [' + $('Code: Parse Storyboard').item.json.cfg.campusName + '] Render dikirim ke GitHub Actions (ID: ' + $('Code: Parse Storyboard').item.json.jobId + '). Video akan langsung masuk ke chat ini dalam ±2–4 menit!' }}",
         "additionalFields": {}
       },
       "id": "node-gh-tg-started",
@@ -265,99 +253,6 @@
       "position": [
         1940,
         140
-      ]
-    },
-    {
-      "parameters": {
-        "httpMethod": "POST",
-        "path": "video-ready-gh",
-        "options": {
-          "binaryPropertyName": "data"
-        }
-      },
-      "id": "node-gh-webhook-ready",
-      "name": "Webhook: Video Ready (GitHub)",
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2,
-      "position": [
-        120,
-        620
-      ],
-      "webhookId": "9c2f6e5b-7d4a-4c3b-9f8e-202600000102"
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict"
-          },
-          "conditions": [
-            {
-              "id": "cond-gh-ok",
-              "leftValue": "={{ String($json.body.ok) }}",
-              "rightValue": "true",
-              "operator": {
-                "type": "string",
-                "operation": "equals"
-              }
-            },
-            {
-              "id": "cond-gh-token",
-              "leftValue": "={{ $json.headers['x-callback-token'] }}",
-              "rightValue": "93ac27ef23559831e89fb636ab02f7de",
-              "operator": {
-                "type": "string",
-                "operation": "equals"
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      },
-      "id": "node-gh-if-ok",
-      "name": "Verify Token & Render Succeeded?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2,
-      "position": [
-        360,
-        620
-      ]
-    },
-    {
-      "parameters": {
-        "operation": "sendVideo",
-        "chatId": "={{ $json.body.chatId }}",
-        "binaryData": true,
-        "binaryPropertyName": "data",
-        "additionalFields": {
-          "caption": "={{ '✅ [' + ($json.body.campusName || $json.body.campusId) + '] ' + $json.body.title + ' (' + $json.body.durationSec + 's)' }}"
-        }
-      },
-      "id": "node-gh-tg-send-video",
-      "name": "Telegram: Send Video",
-      "type": "n8n-nodes-base.telegram",
-      "typeVersion": 1.2,
-      "position": [
-        640,
-        540
-      ]
-    },
-    {
-      "parameters": {
-        "chatId": "={{ $json.body.chatId }}",
-        "text": "={{ '❌ [' + ($json.body.campusName || $json.body.campusId || 'GitHub Actions') + '] Render gagal: ' + ($json.body.error || 'Token mismatch atau render error') }}",
-        "additionalFields": {}
-      },
-      "id": "node-gh-tg-err",
-      "name": "Telegram: Send Error",
-      "type": "n8n-nodes-base.telegram",
-      "typeVersion": 1.2,
-      "position": [
-        640,
-        740
       ]
     }
   ],
@@ -451,35 +346,6 @@
         [
           {
             "node": "Telegram: Send Render Started",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Webhook: Video Ready (GitHub)": {
-      "main": [
-        [
-          {
-            "node": "Verify Token & Render Succeeded?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Verify Token & Render Succeeded?": {
-      "main": [
-        [
-          {
-            "node": "Telegram: Send Video",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Telegram: Send Error",
             "type": "main",
             "index": 0
           }
