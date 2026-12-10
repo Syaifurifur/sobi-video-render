@@ -1,0 +1,7 @@
+node_modules/
+build/
+tmp/
+out/
+.env
+.env.local
+*.log

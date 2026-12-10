@@ -1,0 +1,20 @@
+services:
+  video-worker:
+    build: .
+    container_name: video-worker
+    restart: unless-stopped
+    shm_size: '1gb'
+    mem_limit: 3500m
+    expose:
+      - "3005"
+    environment:
+      PORT: 3005
+      REMOTION_CONCURRENCY: 2
+      CHROME_PATH: /usr/bin/chromium
+      MAX_QUEUE: ${MAX_QUEUE:-40}
+      MAX_PER_CAMPUS_QUEUED: ${MAX_PER_CAMPUS_QUEUED:-3}
+      EST_MINUTES_PER_JOB: ${EST_MINUTES_PER_JOB:-2.5}
+      WORKER_API_KEY: ${WORKER_API_KEY:-ganti-dengan-secret-acak}
+      PUBLIC_WORKER_URL: ${PUBLIC_WORKER_URL:-https://render.digitalspacehub.cloud}
+    # Jika 30 n8n berada di server Docker yang sama (mis. EasyPanel/Dokploy),
+    # hubungkan container ini ke network yang sama; jika lintas VPS, ekspos via HTTPS + WORKER_API_KEY.

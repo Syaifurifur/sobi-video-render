@@ -1,0 +1,97 @@
+name: Render Sobi Video (Remotion + FFmpeg)
+
+on:
+  repository_dispatch:
+    types: [render-video]
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: 'Topik video (untuk tes manual)'
+        required: true
+        default: 'Pentingnya kuliah di tempat yang tepat'
+      campus_name:
+        description: 'Nama kampus tampil di video'
+        required: true
+        default: 'UBSI Kampus Margonda'
+      theme:
+        description: 'Tema warna visual'
+        type: choice
+        default: 'auto'
+        options:
+          - auto
+          - cobalt-pro
+          - emerald-growth
+          - sunset-creator
+          - violet-ai
+          - editorial-paper
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --omit=dev
+
+      - name: Install fonts, FFmpeg, and verify browser
+        run: |
+          sudo apt-get update
+          PKGS="fonts-liberation fonts-dejavu-core fonts-noto-color-emoji"
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            PKGS="$PKGS ffmpeg"
+          fi
+          if [ ! -x /usr/bin/google-chrome ] && [ ! -x /usr/bin/chromium ] && [ ! -x /usr/bin/chromium-browser ]; then
+            PKGS="$PKGS chromium"
+          fi
+          sudo apt-get install -y --no-install-recommends $PKGS
+
+      - name: Restore cached Remotion bundle
+        id: bundle-cache
+        uses: actions/cache@v4
+        with:
+          path: build
+          key: remotion-bundle-${{ runner.os }}-${{ hashFiles('src/**', 'public/**', 'package-lock.json', 'remotion.config.ts', 'tsconfig.json') }}
+
+      - name: Build Remotion bundle
+        if: steps.bundle-cache.outputs.cache-hit != 'true'
+        run: npm run bundle
+
+      - name: Write dispatch payload JSON
+        env:
+          CLIENT_PAYLOAD_JSON: ${{ toJson(github.event.client_payload) }}
+        run: node -e "require('fs').writeFileSync('/tmp/render-payload.json', process.env.CLIENT_PAYLOAD_JSON || '{}')"
+
+      - name: Render Sobi video & send callback to n8n
+        env:
+          REMOTION_CONCURRENCY: '2'
+          MANUAL_TOPIC: ${{ inputs.topic }}
+          MANUAL_CAMPUS_NAME: ${{ inputs.campus_name }}
+          MANUAL_THEME: ${{ inputs.theme }}
+          TTS_PROVIDER: ${{ secrets.TTS_PROVIDER }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_TTS_VOICE: ${{ secrets.GEMINI_TTS_VOICE }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
+          MINIMAX_API_KEY: ${{ secrets.MINIMAX_API_KEY }}
+          MINIMAX_GROUP_ID: ${{ secrets.MINIMAX_GROUP_ID }}
+          MINIMAX_VOICE_ID: ${{ secrets.MINIMAX_VOICE_ID }}
+        run: node scripts/render-ci.mjs --payload=/tmp/render-payload.json
+
+      - name: Upload rendered MP4 artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sobi-video-${{ github.run_id }}
+          path: out/final.mp4
+          if-no-files-found: ignore
+          retention-days: 1
