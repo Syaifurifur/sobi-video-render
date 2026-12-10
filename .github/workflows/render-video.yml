@@ -1,10 +1,17 @@
-name: Render Sobi Video (Remotion + FFmpeg)
+name: Render Sobi Video (Remotion + HyperFrames)
 
 on:
   repository_dispatch:
     types: [render-video]
   workflow_dispatch:
     inputs:
+      engine:
+        description: 'Engine render (remotion = template stabil, hyperframes = bebas template HTML+GSAP)'
+        type: choice
+        default: 'remotion'
+        options:
+          - remotion
+          - hyperframes
       topic:
         description: 'Topik video (untuk tes manual)'
         required: true
@@ -14,7 +21,7 @@ on:
         required: true
         default: 'UBSI Kampus Margonda'
       theme:
-        description: 'Tema warna visual'
+        description: 'Tema warna visual (untuk Remotion)'
         type: choice
         default: 'auto'
         options:
@@ -44,6 +51,15 @@ jobs:
           node-version: '22'
           cache: 'npm'
 
+      - name: Detect render engine
+        id: engine
+        env:
+          CLIENT_PAYLOAD_JSON: ${{ toJson(github.event.client_payload) }}
+          INPUT_ENGINE: ${{ inputs.engine }}
+        run: |
+          ENGINE=$(node -e "let p={}; try{p=JSON.parse(process.env.CLIENT_PAYLOAD_JSON||'{}')}catch{}; const e=String(p.engine||p.plan?.engine||process.env.INPUT_ENGINE||'remotion').toLowerCase()==='hyperframes'?'hyperframes':'remotion'; console.log(e)")
+          echo "value=$ENGINE" >> "$GITHUB_OUTPUT"
+
       - name: Install dependencies
         run: npm ci --omit=dev
 
@@ -60,6 +76,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends $PKGS
 
       - name: Restore cached Remotion bundle
+        if: steps.engine.outputs.value != 'hyperframes'
         id: bundle-cache
         uses: actions/cache@v4
         with:
@@ -67,7 +84,7 @@ jobs:
           key: remotion-bundle-${{ runner.os }}-${{ hashFiles('src/**', 'public/**', 'package-lock.json', 'remotion.config.ts', 'tsconfig.json') }}
 
       - name: Build Remotion bundle
-        if: steps.bundle-cache.outputs.cache-hit != 'true'
+        if: steps.engine.outputs.value != 'hyperframes' && steps.bundle-cache.outputs.cache-hit != 'true'
         run: npm run bundle
 
       - name: Write dispatch payload JSON
@@ -78,6 +95,7 @@ jobs:
       - name: Render Sobi video & send directly to Telegram
         env:
           REMOTION_CONCURRENCY: '2'
+          MANUAL_ENGINE: ${{ inputs.engine }}
           MANUAL_TOPIC: ${{ inputs.topic }}
           MANUAL_CAMPUS_NAME: ${{ inputs.campus_name }}
           MANUAL_THEME: ${{ inputs.theme }}
@@ -98,7 +116,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sobi-video-${{ github.run_id }}
+          name: sobi-video-${{ steps.engine.outputs.value }}-${{ github.run_id }}
           path: out/final.mp4
           if-no-files-found: ignore
           retention-days: 1

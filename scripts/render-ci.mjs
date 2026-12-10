@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { runHyperFramesJob } from '../lib/hyperframes-pipeline.mjs';
 import { runRenderJob } from '../lib/pipeline.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -76,9 +77,98 @@ function buildManualTestPlan() {
   const campusName = (process.env.MANUAL_CAMPUS_NAME || 'UBSI Kampus Margonda').trim();
   const rawTheme = (process.env.MANUAL_THEME || 'auto').trim();
   const rawChatId = (process.env.MANUAL_CHAT_ID || '').trim();
+  const manualEngine = String(process.env.MANUAL_ENGINE || 'remotion').trim().toLowerCase() === 'hyperframes'
+    ? 'hyperframes'
+    : 'remotion';
+
+  if (manualEngine === 'hyperframes') {
+    return {
+      jobId: `hf-manual-${crypto.randomBytes(3).toString('hex')}`,
+      engine: 'hyperframes',
+      chatId: rawChatId || null,
+      campusId: 'ubsi-margonda',
+      campusName,
+      campusCity: '',
+      callbackUrl: '',
+      callbackToken: '',
+      telegramToken: '',
+      ttsProvider: undefined,
+      plan: {
+        engine: 'hyperframes',
+        title: topic,
+        brand: 'Kuliahbsiaja',
+        campusId: 'ubsi-margonda',
+        campusName,
+        showMascot: true,
+        palette: {
+          bg: '#090D1F',
+          surface: '#131C3A',
+          primary: '#38BDF8',
+          accent: '#CCFF00',
+          text: '#F8FAFC',
+          muted: '#94A3B8',
+          isDark: true,
+        },
+        scenes: [
+          {
+            id: 'hf-manual-1',
+            captionText: `Kenapa ${topic}? Lihat perbedaan nyata lewat visual HyperFrames!`,
+            ttsText: `Kenapa ${topic}? Lihat perbedaan nyata lewat visual HyperFrames!`,
+            emphasis: { nyata: 'serif-italic', hyperframes: 'figma-box' },
+            isDark: true,
+            html: `<div class="hf-card-wrap">
+              <div class="hf-pill">MODE BEBAS HTML + GSAP</div>
+              <div class="hf-big-stat">3.2x</div>
+              <div class="hf-sub">Peluang diterima kerja lebih cepat dengan portofolio praktik</div>
+              <svg class="hf-spark" viewBox="0 0 680 180" fill="none">
+                <path class="hf-line" d="M24 148 C 160 142, 260 112, 360 78 C 470 42, 560 32, 656 18" stroke="#CCFF00" stroke-width="8" stroke-linecap="round" />
+                <circle class="hf-dot" cx="656" cy="18" r="12" fill="#38BDF8" stroke="#FFFFFF" stroke-width="4" />
+              </svg>
+            </div>`,
+            css: `.hf-card-wrap { background: rgba(19, 28, 58, 0.92); border: 2px solid rgba(56,189,248,0.42); border-radius: 38px; padding: 48px 42px; text-align: center; box-shadow: 0 32px 70px rgba(0,0,0,0.45); }
+            .hf-pill { display:inline-block; background:#CCFF00; color:#0F172A; font-weight:900; font-size:20px; padding:10px 24px; border-radius:999px; margin-bottom:28px; }
+            .hf-big-stat { font-size: 136px; font-weight: 900; color: #FFFFFF; letter-spacing: -0.04em; line-height: 1; }
+            .hf-sub { font-size: 30px; color: #CBD5E1; margin: 22px auto 30px; max-width: 700px; line-height: 1.4; }
+            .hf-spark { width: 100%; height: 180px; }`,
+            animations: [
+              { target: '.hf-card-wrap', from: { opacity: 0, scale: 0.92, y: 30 }, to: { opacity: 1, scale: 1, y: 0 }, at: 0, duration: 0.55 },
+              { target: '.hf-big-stat', from: { opacity: 0, scale: 0.7 }, to: { opacity: 1, scale: 1 }, at: 0.25, duration: 0.55, ease: 'back.out(1.6)' },
+              { target: '.hf-dot', from: { scale: 0 }, to: { scale: 1.2 }, at: 0.65, duration: 0.45, ease: 'back.out(2)' },
+            ],
+          },
+          {
+            id: 'hf-manual-2',
+            captionText: `Ketik KULIAH di DM untuk info lengkap ${campusName}!`,
+            ttsText: `Ketik KULIAH di di-em untuk info lengkap ${campusName} bersama kuliah be es i aja!`,
+            emphasis: { kuliah: 'figma-box', 'di-em': 'figma-box' },
+            isDark: false,
+            html: `<div class="hf-cta-box">
+              <div class="hf-kicker">BEBAS TEMPLATE · HYPERFRAMES</div>
+              <h2 class="hf-cta-title">Siap Bangun Karier di ${campusName}?</h2>
+              <div class="hf-btn-row">
+                <div class="hf-btn-follow">✓ Following</div>
+                <div class="hf-btn-dm">Komen "KULIAH"</div>
+              </div>
+            </div>`,
+            css: `.hf-cta-box { background:#FFFFFF; border: 2px solid #BFDBFE; border-radius: 38px; padding: 54px 44px; text-align:center; box-shadow: 0 32px 72px rgba(37,99,235,0.16); }
+            .hf-kicker { display:inline-block; background:#EFF6FF; color:#1E40AF; border:1.5px solid #BFDBFE; border-radius:999px; padding:8px 22px; font-weight:800; font-size:20px; margin-bottom:26px; }
+            .hf-cta-title { font-size: 48px; font-weight: 900; color: #0F172A; line-height: 1.2; margin-bottom: 36px; }
+            .hf-btn-row { display:flex; gap:18px; }
+            .hf-btn-follow { flex:1; background:#10B981; color:#fff; padding:24px; border-radius:22px; font-size:28px; font-weight:900; }
+            .hf-btn-dm { flex:1.3; background:#CCFF00; color:#0F172A; border:3px solid #0F172A; padding:24px; border-radius:22px; font-size:28px; font-weight:900; }`,
+            animations: [
+              { target: '.hf-cta-box', from: { opacity: 0, y: 28 }, to: { opacity: 1, y: 0 }, at: 0, duration: 0.5 },
+              { target: '.hf-btn-dm', from: { scale: 0.9 }, to: { scale: 1.04 }, at: 0.45, duration: 0.5, ease: 'back.out(1.7)' },
+            ],
+          },
+        ],
+      },
+    };
+  }
 
   return {
     jobId: `gh-manual-${crypto.randomBytes(3).toString('hex')}`,
+    engine: 'remotion',
     chatId: rawChatId || null,
     campusId: 'ubsi-margonda',
     campusName,
@@ -88,6 +178,7 @@ function buildManualTestPlan() {
     telegramToken: '',
     ttsProvider: undefined,
     plan: {
+      engine: 'remotion',
       title: topic,
       brand: 'Kuliahbsiaja',
       ...(rawTheme && rawTheme !== 'auto' ? { theme: rawTheme } : {}),
@@ -148,9 +239,14 @@ function loadJobPayload() {
             (typeof parsed.jobId === 'string' && parsed.jobId.replace(/[^a-zA-Z0-9_-]/g, '')) ||
             `${campusId}-${crypto.randomBytes(4).toString('hex')}`;
           const manualChatId = (process.env.MANUAL_CHAT_ID || '').trim();
+          const rawEngine = String(parsed.engine || parsed.plan.engine || process.env.MANUAL_ENGINE || 'remotion')
+            .trim()
+            .toLowerCase();
+          const engine = rawEngine === 'hyperframes' ? 'hyperframes' : 'remotion';
 
           return {
             jobId,
+            engine,
             chatId: parsed.chatId ?? (manualChatId || null),
             campusId,
             campusName,
@@ -312,35 +408,52 @@ async function postCallbackWithRetry(callbackUrl, callbackToken, buildForm) {
 }
 
 async function main() {
-  if (!fs.existsSync(BUNDLE_DIR)) {
-    throw new Error(`Remotion bundle directory not found at ${BUNDLE_DIR}. Run "npm run bundle" first.`);
-  }
-
   fs.mkdirSync(WORK_DIR, { recursive: true });
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
   const job = loadJobPayload();
+  const engine = job.engine === 'hyperframes' ? 'hyperframes' : 'remotion';
+  if (engine === 'remotion' && !fs.existsSync(BUNDLE_DIR)) {
+    throw new Error(`Remotion bundle directory not found at ${BUNDLE_DIR}. Run "npm run bundle" first.`);
+  }
+
   const telegramToken = resolveTelegramToken(job.campusId, job.telegramToken);
   const chromeExecutable = detectChromeExecutable();
   console.log(
-    `[render-ci] Starting job "${job.jobId}" (${job.plan.scenes.length} scenes) | Campus: ${job.campusName || job.campusId} | Browser: ${chromeExecutable || 'remotion-default'}`
+    `[render-ci] Starting job "${job.jobId}" | Engine: ${engine} (${job.plan.scenes.length} scenes) | Campus: ${job.campusName || job.campusId} | Browser: ${chromeExecutable || 'default'}`
   );
 
-  const { server, port } = await startMediaServer(WORK_DIR);
+  let server = null;
+  let port = 0;
+  if (engine === 'remotion') {
+    const media = await startMediaServer(WORK_DIR);
+    server = media.server;
+    port = media.port;
+  }
   const jobWorkDir = path.join(WORK_DIR, job.jobId);
 
   try {
-    const result = await runRenderJob({
-      jobId: job.jobId,
-      plan: job.plan,
-      workDir: WORK_DIR,
-      bundleDir: BUNDLE_DIR,
-      remotionCliPath: REMOTION_CLI,
-      port,
-      concurrency: CONCURRENCY,
-      chromeExecutable,
-      ttsProvider: job.ttsProvider,
-    });
+    const result =
+      engine === 'hyperframes'
+        ? await runHyperFramesJob({
+            jobId: job.jobId,
+            plan: job.plan,
+            workDir: WORK_DIR,
+            rootDir: ROOT,
+            concurrency: CONCURRENCY,
+            ttsProvider: job.ttsProvider,
+          })
+        : await runRenderJob({
+            jobId: job.jobId,
+            plan: job.plan,
+            workDir: WORK_DIR,
+            bundleDir: BUNDLE_DIR,
+            remotionCliPath: REMOTION_CLI,
+            port,
+            concurrency: CONCURRENCY,
+            chromeExecutable,
+            ttsProvider: job.ttsProvider,
+          });
 
     const outMp4 = path.join(OUT_DIR, 'final.mp4');
     fs.copyFileSync(result.finalMp4Path, outMp4);
@@ -407,8 +520,12 @@ async function main() {
     }
     process.exitCode = 1;
   } finally {
-    server.close();
-    fs.rmSync(jobWorkDir, { recursive: true, force: true });
+    if (server) server.close();
+    try {
+      fs.rmSync(jobWorkDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    } catch (cleanErr) {
+      console.warn(`[render-ci] Non-fatal cleanup warning: ${redactTokens(cleanErr.message)}`);
+    }
   }
 }
 

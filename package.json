@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@remotion/cli": "4.0.549",
+    "gsap": "^3.15.1",
+    "hyperframes": "^0.10.30",
     "msedge-tts": "^2.1.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

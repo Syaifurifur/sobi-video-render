@@ -1,5 +1,5 @@
 {
-  "name": "Telegram + Gemini -> GitHub Actions Sobi Video Renderer",
+  "name": "Telegram + Gemini -> Dual Engine (Remotion /video + HyperFrames /hf)",
   "nodes": [
     {
       "parameters": {
@@ -30,10 +30,10 @@
             {
               "id": "cond-cmd",
               "leftValue": "={{ ($json.message?.text || '').trim() }}",
-              "rightValue": "/video",
+              "rightValue": "^/(video|hf)(\\s|$)",
               "operator": {
                 "type": "string",
-                "operation": "startsWith"
+                "operation": "regex"
               }
             }
           ],
@@ -42,7 +42,7 @@
         "options": {}
       },
       "id": "node-gh-if-cmd",
-      "name": "Is /video Command?",
+      "name": "Is /video or /hf Command?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
@@ -53,7 +53,7 @@
     {
       "parameters": {
         "chatId": "={{ $json.message.chat.id }}",
-        "text": "Kirim perintah dengan format:\n/video <topik>\n\nContoh:\n/video Kenapa kuliah di kampus praktik penting untuk karier",
+        "text": "Pilih salah satu perintah:\n\n1) /video <topik>\n-> Render Remotion (12 template modular stabil + 5 tema)\n\n2) /hf <topik>\n-> Render HyperFrames (desain HTML + SVG + GSAP 100% bebas tanpa template)\n\nContoh:\n/hf Kenapa kuliah di kampus berbasis praktik bikin cepat dapat kerja",
         "additionalFields": {}
       },
       "id": "node-gh-tg-help",
@@ -127,7 +127,7 @@
     {
       "parameters": {
         "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
-        "text": "={{ '⏳ [' + $json.campusName + '] Gemini sedang menyusun naskah & storyboard video kamu...' }}",
+        "text": "={{ '⏳ [' + $json.campusName + '] (' + (/^\\/hf\\b/i.test(($('Telegram Trigger').item.json.message?.text || '').trim()) ? 'HyperFrames Bebas' : 'Remotion') + ') Gemini sedang menyusun naskah & visual video kamu...' }}",
         "additionalFields": {}
       },
       "id": "node-gh-tg-ack",
@@ -141,7 +141,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const cfg = $('Set: Campus Config').first().json;\nconst rawMsg = $('Telegram Trigger').first().json.message?.text || '';\nconst userTopic = rawMsg.replace(/^\\/video\\s*/i, '').trim() || 'Pentingnya kuliah di tempat yang tepat';\n\nconst THEMES = ['cobalt-pro', 'emerald-growth', 'sunset-creator', 'violet-ai', 'editorial-paper'];\nconst BLUEPRINTS = [\n  ['RecruiterInbox', 'BeforeAfterWipe', 'FlipDeck3D', 'SkillRadarChart', 'BentoGrid', 'SobiStageOutro'],\n  ['StatCounterHero', 'ChatMythBuster', 'WindingRoadmap', 'PodiumRanking', 'ChecklistTicket', 'SobiStageOutro'],\n  ['ChatMythBuster', 'TerminalCommand', 'FlipDeck3D', 'BeforeAfterWipe', 'BentoGrid', 'SobiStageOutro'],\n  ['RecruiterInbox', 'StatCounterHero', 'PodiumRanking', 'TerminalCommand', 'ChecklistTicket', 'SobiStageOutro'],\n  ['TerminalCommand', 'ChatMythBuster', 'SkillRadarChart', 'WindingRoadmap', 'BentoGrid', 'SobiStageOutro'],\n];\n\nconst seed = Math.floor(Date.now() / 1000) + userTopic.length;\nconst pickedTheme = THEMES[seed % THEMES.length];\nconst pickedBlueprint = BLUEPRINTS[(seed + (userTopic.charCodeAt(0) || 0)) % BLUEPRINTS.length];\n\nconst sysPrompt = `Kamu adalah AI Video Director untuk Reels/TikTok vertikal 9:16 (35-42 detik) memakai maskot 3D Sobi.\nIdentitas Kampus Aktif:\n- Brand: ${cfg.brand}\n- Kampus: ${cfg.campusName} (${cfg.campusCity})\n- Default CTA Keyword: ${cfg.defaultCta}\n- Tema Visual Aktif: ${pickedTheme}\n- Urutan Scene Wajib Video Ini: ${pickedBlueprint.join(' -> ')}\n\nATURAN KETAT:\n1. Buat 6 scene mengikuti tepat urutan archetype di atas (setiap scene captionText 8-14 kata).\n2. Pisahkan captionText (ejaan rapi: AI, skill, DM, Reels, ${cfg.brand}, ${cfg.campusName}) dan ttsText (ejaan fonetik Indonesia agar TTS membaca natural: 'e-ai', 'skil', 'di-em', 'rils', 'kuliah be es i aja').\n3. Semua field icon WAJIB memakai NAMA SLUG pendek ini saja: rocket, award, wallet, clock, map-pin, users, briefcase, graduation-cap, trending-up, check-circle, shield-check, alert, x, shield-off, file-text, dollar-sign, laptop, cpu, sparkles, crown, terminal.\n4. Skema data masing-masing archetype (pilih backdrop variatif: midnight-navy, dark-grid, warm-campus, ice-arch, soft-mesh, cobalt-studio):\n   - RecruiterInbox (dark): { headerText, notifications: [{sender, time, message, icon, tone:'red'|'amber'}](2), stampText }\n   - WindingRoadmap (light): { steps: [{title, sub}](4) }\n   - FlipDeck3D (light): { cards: [{tag, title, desc, badge, icon}](3) }\n   - SkillRadarChart (dark): { axes: [4 kata], bars: [{label, target: 80-99}](3) }\n   - BeforeAfterWipe (light): { beforeLabel, afterLabel, beforeItems:[{icon,title,sub}](3), afterItems:[{icon,title,sub}](3), beforeFooter, afterFooter }\n   - BentoGrid (light): { heroTitle, heroSub, heroBadge, tiles:[{icon,title,desc}](3), chips:[3 string] }\n   - StatCounterHero (dark): { metric, label, sub, badge, highlights:[{icon, text}](2) }\n   - ChatMythBuster (light): { contactName, mythTag, myth, reply, proofBadge }\n   - TerminalCommand (dark): { windowTitle, command, lines:[{icon, text, status}](3), progressLabel }\n   - PodiumRanking (light): { title, items:[{rank, label, value, score: 45-98, icon}](3), takeaway }\n   - ChecklistTicket (light): { headerTag, title, items:[{icon, title, sub}](4), footerText }\n   - SobiStageOutro (backdrop: cobalt-studio): { kicker, keyword, benefitLine, tagline }\n5. emphasis: map kata kunci lowercase ke 'figma-box' (angka/metrik/CTA) atau 'serif-italic' (kata emosional/brand).\n6. Output HANYA JSON valid: { title, brand, theme: \"${pickedTheme}\", showMascot: true, scenes: [...] }.`;\n\nconst geminiBody = {\n  systemInstruction: { parts: [{ text: sysPrompt }] },\n  contents: [{\n    role: 'user',\n    parts: [{ text: `Topik video: ${userTopic}. Gunakan theme \"${pickedTheme}\" dan susunan scene [${pickedBlueprint.join(', ')}]. Sebutkan ${cfg.campusName} secara natural di scene penawaran & outro.` }]\n  }],\n  generationConfig: {\n    temperature: 0.8,\n    responseMimeType: 'application/json'\n  }\n};\n\nreturn [{ json: { geminiBody } }];"
+        "jsCode": "const cfg = $('Set: Campus Config').first().json;\nconst rawMsg = ($('Telegram Trigger').first().json.message?.text || '').trim();\nconst isHf = /^\\/hf\\b/i.test(rawMsg);\nconst engine = isHf ? 'hyperframes' : 'remotion';\nconst userTopic = rawMsg.replace(/^\\/(video|hf)\\s*/i, '').trim() || 'Pentingnya kuliah di tempat yang tepat';\n\nlet sysPrompt = '';\nlet userPrompt = '';\n\nif (isHf) {\n  sysPrompt = `Kamu adalah Creative Motion Director untuk HyperFrames (HTML + CSS + inline SVG + GSAP) format vertikal 9:16 (1080x1920, durasi total ~32-40 detik) bersama maskot 3D Sobi.\nIdentitas Kampus Aktif:\n- Brand: ${cfg.brand}\n- Kampus: ${cfg.campusName} (${cfg.campusCity})\n- Default CTA Keyword: ${cfg.defaultCta}\n\nTUGAS UTAMA:\nRancang 5 scene yang UNIK dan BEBAS TEMPLATE (setiap generate harus memakai gaya visual, palet warna, grafik SVG, dan susunan layout yang segar sesuai topik!).\n\nATURAN TEKNIS KETAT:\n1. Stage tiap scene sudah dikunci pada area aman (lebar 968px, tinggi 1180px di tengah layar) — caption kinetik di atas & maskot Sobi di pojok kanan bawah sudah otomatis dipasang sistem. Jangan membuat caption/header duplikat di luar area stage.\n2. Pisahkan captionText (8-14 kata per scene, ejaan rapi: AI, skill, DM, ${cfg.brand}, ${cfg.campusName}) dan ttsText (ejaan fonetik Indonesia agar TTS natural: 'e-ai', 'skil', 'di-em', 'kuliah be es i aja').\n3. emphasis: map kata kunci lowercase ke 'figma-box' (angka/metrik/CTA) atau 'serif-italic' (kata emosional/brand).\n4. Untuk tiap scene buat:\n   - html: markup HTML modern + inline <svg> tajam (mis. grafik, progress ring, badge, chat UI, terminal, split perbandingan, kartu glassmorphism). Gunakan font besar (24px-120px) agar terbaca di HP. DILARANG pakai <script>, <img> URL eksternal, atau event handler onclick.\n   - css: CSS bersih khusus elemen dalam scene tersebut (selector class pendek seperti .card, .hero-num, .pill). Pastikan kontras warna teks & background tajam!\n   - animations: array GSAP tween [{ target: '.class', from: { opacity: 0, y: 28 }, to: { opacity: 1, y: 0 }, at: 0.2, duration: 0.6, ease: 'power3.out' }]. Semua selector target WAJIB ada di html scene tsb.\n   - isDark: boolean sesuai background scene tsb agar warna caption di atas otomatis kontras.\n5. Output HANYA JSON valid:\n{\n  \"title\": \"...\",\n  \"brand\": \"${cfg.brand}\",\n  \"showMascot\": true,\n  \"palette\": { \"bg\": \"#...\", \"surface\": \"#...\", \"primary\": \"#...\", \"accent\": \"#...\", \"text\": \"#...\", \"muted\": \"#...\", \"isDark\": true },\n  \"scenes\": [ { \"id\": \"s1\", \"captionText\": \"...\", \"ttsText\": \"...\", \"emphasis\": {...}, \"isDark\": true, \"bgStyle\": \"background: ...\", \"html\": \"...\", \"css\": \"...\", \"animations\": [...] } ]\n}`;\n  userPrompt = `Topik video HyperFrames: ${userTopic}. Buat 5 scene dengan visual HTML+SVG+GSAP yang berbeda-beda tiap scene (bukan kotak yang sama diulang-ulang!). Sebutkan ${cfg.campusName} dan ajakan ketik ${cfg.defaultCta} di scene ke-5.`;\n} else {\n  const THEMES = ['cobalt-pro', 'emerald-growth', 'sunset-creator', 'violet-ai', 'editorial-paper'];\n  const BLUEPRINTS = [\n    ['RecruiterInbox', 'BeforeAfterWipe', 'FlipDeck3D', 'SkillRadarChart', 'BentoGrid', 'SobiStageOutro'],\n    ['StatCounterHero', 'ChatMythBuster', 'WindingRoadmap', 'PodiumRanking', 'ChecklistTicket', 'SobiStageOutro'],\n    ['ChatMythBuster', 'TerminalCommand', 'FlipDeck3D', 'BeforeAfterWipe', 'BentoGrid', 'SobiStageOutro'],\n    ['RecruiterInbox', 'StatCounterHero', 'PodiumRanking', 'TerminalCommand', 'ChecklistTicket', 'SobiStageOutro'],\n    ['TerminalCommand', 'ChatMythBuster', 'SkillRadarChart', 'WindingRoadmap', 'BentoGrid', 'SobiStageOutro'],\n  ];\n\n  const seed = Math.floor(Date.now() / 1000) + userTopic.length;\n  const pickedTheme = THEMES[seed % THEMES.length];\n  const pickedBlueprint = BLUEPRINTS[(seed + (userTopic.charCodeAt(0) || 0)) % BLUEPRINTS.length];\n\n  sysPrompt = `Kamu adalah AI Video Director untuk Reels/TikTok vertikal 9:16 (35-42 detik) memakai maskot 3D Sobi.\nIdentitas Kampus Aktif:\n- Brand: ${cfg.brand}\n- Kampus: ${cfg.campusName} (${cfg.campusCity})\n- Default CTA Keyword: ${cfg.defaultCta}\n- Tema Visual Aktif: ${pickedTheme}\n- Urutan Scene Wajib Video Ini: ${pickedBlueprint.join(' -> ')}\n\nATURAN KETAT:\n1. Buat 6 scene mengikuti tepat urutan archetype di atas (setiap scene captionText 8-14 kata).\n2. Pisahkan captionText (ejaan rapi: AI, skill, DM, Reels, ${cfg.brand}, ${cfg.campusName}) dan ttsText (ejaan fonetik Indonesia agar TTS membaca natural: 'e-ai', 'skil', 'di-em', 'rils', 'kuliah be es i aja').\n3. Semua field icon WAJIB memakai NAMA SLUG pendek ini saja: rocket, award, wallet, clock, map-pin, users, briefcase, graduation-cap, trending-up, check-circle, shield-check, alert, x, shield-off, file-text, dollar-sign, laptop, cpu, sparkles, crown, terminal.\n4. Skema data masing-masing archetype (pilih backdrop variatif: midnight-navy, dark-grid, warm-campus, ice-arch, soft-mesh, cobalt-studio):\n   - RecruiterInbox (dark): { headerText, notifications: [{sender, time, message, icon, tone:'red'|'amber'}](2), stampText }\n   - WindingRoadmap (light): { steps: [{title, sub}](4) }\n   - FlipDeck3D (light): { cards: [{tag, title, desc, badge, icon}](3) }\n   - SkillRadarChart (dark): { axes: [4 kata], bars: [{label, target: 80-99}](3) }\n   - BeforeAfterWipe (light): { beforeLabel, afterLabel, beforeItems:[{icon,title,sub}](3), afterItems:[{icon,title,sub}](3), beforeFooter, afterFooter }\n   - BentoGrid (light): { heroTitle, heroSub, heroBadge, tiles:[{icon,title,desc}](3), chips:[3 string] }\n   - StatCounterHero (dark): { metric, label, sub, badge, highlights:[{icon, text}](2) }\n   - ChatMythBuster (light): { contactName, mythTag, myth, reply, proofBadge }\n   - TerminalCommand (dark): { windowTitle, command, lines:[{icon, text, status}](3), progressLabel }\n   - PodiumRanking (light): { title, items:[{rank, label, value, score: 45-98, icon}](3), takeaway }\n   - ChecklistTicket (light): { headerTag, title, items:[{icon, title, sub}](4), footerText }\n   - SobiStageOutro (backdrop: cobalt-studio): { kicker, keyword, benefitLine, tagline }\n5. emphasis: map kata kunci lowercase ke 'figma-box' (angka/metrik/CTA) atau 'serif-italic' (kata emosional/brand).\n6. Output HANYA JSON valid: { title, brand, theme: \"${pickedTheme}\", showMascot: true, scenes: [...] }.`;\n  userPrompt = `Topik video: ${userTopic}. Gunakan theme \"${pickedTheme}\" dan susunan scene [${pickedBlueprint.join(', ')}]. Sebutkan ${cfg.campusName} secara natural di scene penawaran & outro.`;\n}\n\nconst geminiBody = {\n  systemInstruction: { parts: [{ text: sysPrompt }] },\n  contents: [{\n    role: 'user',\n    parts: [{ text: userPrompt }]\n  }],\n  generationConfig: {\n    temperature: isHf ? 0.9 : 0.8,\n    responseMimeType: 'application/json'\n  }\n};\n\nreturn [{ json: { engine, geminiBody } }];"
       },
       "id": "node-gh-build-gemini",
       "name": "Code: Build Gemini Request",
@@ -190,7 +190,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const rawText = $input.first().json?.candidates?.[0]?.content?.parts?.[0]?.text;\nif (!rawText) {\n  throw new Error('Gemini tidak mengembalikan output JSON.');\n}\nconst cleaned = rawText.replace(/^```json\\s*|```$/g, '').trim();\nconst plan = JSON.parse(cleaned);\nif (!Array.isArray(plan.scenes) || plan.scenes.length === 0) {\n  throw new Error('Field scenes kosong pada JSON Gemini.');\n}\nconst cfg = $('Set: Campus Config').first().json;\nconst chatId = $('Telegram Trigger').first().json.message.chat.id;\nconst jobId = `${cfg.campusId}-${Date.now().toString(36)}`;\nplan.campusId = cfg.campusId;\nplan.campusName = cfg.campusName;\nplan.campusCity = cfg.campusCity;\nplan.brand = plan.brand || cfg.brand;\nconst dispatchBody = {\n  event_type: 'render-video',\n  client_payload: {\n    jobId,\n    chatId,\n    campusId: cfg.campusId,\n    campusName: cfg.campusName,\n    campusCity: cfg.campusCity,\n    plan\n  }\n};\nreturn [{ json: { jobId, chatId, cfg, plan, dispatchBody } }];"
+        "jsCode": "const rawText = $input.first().json?.candidates?.[0]?.content?.parts?.[0]?.text;\nif (!rawText) {\n  throw new Error('Gemini tidak mengembalikan output JSON.');\n}\nconst cleaned = rawText.replace(/^```json\\s*|```$/g, '').trim();\nconst plan = JSON.parse(cleaned);\nif (!Array.isArray(plan.scenes) || plan.scenes.length === 0) {\n  throw new Error('Field scenes kosong pada JSON Gemini.');\n}\nconst cfg = $('Set: Campus Config').first().json;\nconst engine = $('Code: Build Gemini Request').first().json.engine === 'hyperframes' ? 'hyperframes' : 'remotion';\nconst chatId = $('Telegram Trigger').first().json.message.chat.id;\nconst jobId = `${cfg.campusId}-${engine === 'hyperframes' ? 'hf-' : ''}${Date.now().toString(36)}`;\nplan.engine = engine;\nplan.campusId = cfg.campusId;\nplan.campusName = cfg.campusName;\nplan.campusCity = cfg.campusCity;\nplan.brand = plan.brand || cfg.brand;\nconst dispatchBody = {\n  event_type: 'render-video',\n  client_payload: {\n    jobId,\n    engine,\n    chatId,\n    campusId: cfg.campusId,\n    campusName: cfg.campusName,\n    campusCity: cfg.campusCity,\n    plan\n  }\n};\nreturn [{ json: { jobId, engine, chatId, cfg, plan, dispatchBody } }];"
       },
       "id": "node-gh-parse-plan",
       "name": "Code: Parse Storyboard",
@@ -243,7 +243,7 @@
     {
       "parameters": {
         "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
-        "text": "={{ '🚀 [' + $('Code: Parse Storyboard').item.json.cfg.campusName + '] Render dikirim ke GitHub Actions (ID: ' + $('Code: Parse Storyboard').item.json.jobId + '). Video akan langsung masuk ke chat ini dalam ±2–4 menit!' }}",
+        "text": "={{ '🚀 [' + $('Code: Parse Storyboard').item.json.cfg.campusName + '] Render (' + $('Code: Parse Storyboard').item.json.engine.toUpperCase() + ') dikirim ke GitHub Actions (ID: ' + $('Code: Parse Storyboard').item.json.jobId + '). Video akan langsung masuk ke chat ini dalam ±2–4 menit!' }}",
         "additionalFields": {}
       },
       "id": "node-gh-tg-started",
@@ -261,25 +261,7 @@
       "main": [
         [
           {
-            "node": "Is /video Command?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Is /video Command?": {
-      "main": [
-        [
-          {
-            "node": "Set: Campus Config",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Telegram: Send Usage Guide",
+            "node": "Is /video or /hf Command?",
             "type": "main",
             "index": 0
           }
@@ -346,6 +328,24 @@
         [
           {
             "node": "Telegram: Send Render Started",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is /video or /hf Command?": {
+      "main": [
+        [
+          {
+            "node": "Set: Campus Config",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram: Send Usage Guide",
             "type": "main",
             "index": 0
           }
