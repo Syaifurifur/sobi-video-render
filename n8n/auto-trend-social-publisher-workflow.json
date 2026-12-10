@@ -1,0 +1,810 @@
+{
+  "name": "Auto Trend Hunter -> Sobi Video -> Publish (YT Shorts + TikTok + IG Reels)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "auto-schedule",
+      "name": "Schedule: Daily Auto Trend",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        120,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-1",
+              "name": "campusId",
+              "value": "ubsi-margonda",
+              "type": "string"
+            },
+            {
+              "id": "cfg-2",
+              "name": "campusName",
+              "value": "UBSI Kampus Margonda",
+              "type": "string"
+            },
+            {
+              "id": "cfg-3",
+              "name": "campusCity",
+              "value": "Depok",
+              "type": "string"
+            },
+            {
+              "id": "cfg-4",
+              "name": "brand",
+              "value": "Kuliahbsiaja",
+              "type": "string"
+            },
+            {
+              "id": "cfg-5",
+              "name": "defaultCta",
+              "value": "KULIAH",
+              "type": "string"
+            },
+            {
+              "id": "cfg-6",
+              "name": "engine",
+              "value": "remotion",
+              "type": "string"
+            },
+            {
+              "id": "cfg-7",
+              "name": "targetDurSec",
+              "value": 55,
+              "type": "number"
+            },
+            {
+              "id": "cfg-8",
+              "name": "githubOwner",
+              "value": "YOUR_GITHUB_USERNAME",
+              "type": "string"
+            },
+            {
+              "id": "cfg-9",
+              "name": "githubRepo",
+              "value": "sobi-video-worker",
+              "type": "string"
+            },
+            {
+              "id": "cfg-10",
+              "name": "adminChatId",
+              "value": "YOUR_ADMIN_TELEGRAM_CHAT_ID",
+              "type": "string"
+            },
+            {
+              "id": "cfg-11",
+              "name": "callbackUrl",
+              "value": "https://n8n.digitalspacehub.cloud/webhook/auto-trend-ready",
+              "type": "string"
+            },
+            {
+              "id": "cfg-12",
+              "name": "callbackToken",
+              "value": "93ac27ef23559831e89fb636ab02f7de",
+              "type": "string"
+            },
+            {
+              "id": "cfg-13",
+              "name": "publicMediaUploadUrl",
+              "value": "YOUR_PUBLIC_MP4_UPLOAD_URL",
+              "type": "string"
+            },
+            {
+              "id": "cfg-14",
+              "name": "igUserId",
+              "value": "YOUR_IG_BUSINESS_USER_ID",
+              "type": "string"
+            },
+            {
+              "id": "cfg-15",
+              "name": "tiktokPrivacy",
+              "value": "SELF_ONLY",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "auto-cfg",
+      "name": "Set: Auto-Trend Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        340,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://trends.google.com/trending/rss?geo=ID",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "auto-gtrends",
+      "name": "HTTP: Fetch Google Trends ID",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        560,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://news.google.com/rss/search?q=AI+OR+karier+OR+kuliah+OR+teknologi+digital+when:3d&hl=id&gl=ID&ceid=ID:id",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "auto-gnews",
+      "name": "HTTP: Fetch Digital & AI News ID",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Set: Auto-Trend Config').first().json;\nconst gtRaw = String($('HTTP: Fetch Google Trends ID').first().json.data || '');\nconst gnRaw = String($('HTTP: Fetch Digital & AI News ID').first().json.data || '');\n\nfunction extractTitles(xml, skipFirst = 1, limit = 8) {\n  const out = [];\n  const matches = [...xml.matchAll(/<title>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?<\\/title>/gi)];\n  for (let i = skipFirst; i < matches.length && out.length < limit; i++) {\n    const clean = matches[i][1]\n      .replace(/&amp;/g, '&')\n      .replace(/&apos;/g, \"'\")\n      .replace(/&quot;/g, '\"')\n      .replace(/&#39;/g, \"'\")\n      .trim();\n    if (clean) out.push(clean);\n  }\n  return out;\n}\n\nconst googleTrends = extractTitles(gtRaw, 1, 8);\nconst digitalNews = extractTitles(gnRaw, 1, 10);\nconst combinedTrends = [...digitalNews, ...googleTrends].slice(0, 16);\n\nconst engine = String(cfg.engine || 'remotion').toLowerCase() === 'hyperframes' ? 'hyperframes' : 'remotion';\nconst targetDurSec = Math.min(60, Math.max(20, Number(cfg.targetDurSec || 55)));\n\nconst THEMES = ['cobalt-pro', 'emerald-growth', 'sunset-creator', 'violet-ai', 'editorial-paper'];\nconst BLUEPRINTS = [\n  ['RecruiterInbox', 'StatCounterHero', 'BeforeAfterWipe', 'FlipDeck3D', 'SkillRadarChart', 'ChecklistTicket', 'BentoGrid', 'SobiStageOutro'],\n  ['StatCounterHero', 'ChatMythBuster', 'WindingRoadmap', 'PodiumRanking', 'FlipDeck3D', 'BeforeAfterWipe', 'ChecklistTicket', 'SobiStageOutro'],\n  ['ChatMythBuster', 'TerminalCommand', 'StatCounterHero', 'FlipDeck3D', 'BeforeAfterWipe', 'PodiumRanking', 'BentoGrid', 'SobiStageOutro'],\n  ['RecruiterInbox', 'ChatMythBuster', 'WindingRoadmap', 'TerminalCommand', 'SkillRadarChart', 'PodiumRanking', 'ChecklistTicket', 'SobiStageOutro'],\n  ['TerminalCommand', 'StatCounterHero', 'ChatMythBuster', 'BeforeAfterWipe', 'SkillRadarChart', 'WindingRoadmap', 'BentoGrid', 'SobiStageOutro'],\n];\n\nconst seed = Math.floor(Date.now() / 1000) + combinedTrends.join('').length;\nconst pickedTheme = THEMES[seed % THEMES.length];\nconst pickedBlueprint = BLUEPRINTS[seed % BLUEPRINTS.length];\n\nlet sysPrompt = '';\nif (engine === 'hyperframes') {\n  sysPrompt = `Kamu adalah Autonomous Viral Content Strategist + Creative Motion Director (HyperFrames HTML+SVG+GSAP) untuk video vertikal 9:16 (target ~${targetDurSec} detik, MAKSIMAL 60 detik) memakai maskot 3D Sobi.\nIdentitas Kampus Aktif:\n- Brand: ${cfg.brand}\n- Kampus: ${cfg.campusName} (${cfg.campusCity})\n- Default CTA Keyword: ${cfg.defaultCta}\n\nTUGAS:\n1. Dari daftar tren & berita digital Indonesia hari ini, PILIH 1 tren/isu digital/AI/karier/pendidikan paling kuat dan buatkan HOOK pembuka viral yang relevan lalu hubungkan secara natural dengan pentingnya kuliah berbasis praktik di ${cfg.campusName}.\n2. Buat 7 sampai 8 scene unik bebas template (HTML + CSS ter-scope + inline SVG tajam + array animations GSAP, 11-16 kata per scene, tanpa <script> atau URL <img> eksternal).\n3. Pisahkan captionText (ejaan rapi) dan ttsText (ejaan fonetik Indonesia: 'e-ai', 'skil', 'di-em', 'rils', 'kuliah be es i aja').\n4. Sertakan objek \"socialMeta\" siap upload ke YouTube Shorts, TikTok, dan Instagram Reels:\n   - pickedTrend: string (judul tren yang dipilih)\n   - viralHook: string (kalimat hook 3 detik pertama)\n   - ytTitle: string (maks 95 karakter, sertakan #Shorts)\n   - ytDescription: string (deskripsi menarik + info ${cfg.campusName} + hashtag)\n   - ytTags: array string (5-8 tag)\n   - tiktokCaption: string (maks 200 karakter, hook + CTA + hashtag #Kuliahbsiaja #UBSI #Shorts)\n   - igCaption: string (caption Reels engaging + ajakan komen \"${cfg.defaultCta}\" + hashtag)\n5. Output HANYA JSON valid: { title, brand, showMascot: true, palette: {...}, scenes: [...], socialMeta: {...} }.`;\n} else {\n  sysPrompt = `Kamu adalah Autonomous Viral Content Strategist + AI Video Director untuk Reels/TikTok/YT Shorts vertikal 9:16 (target ~${targetDurSec} detik, MAKSIMAL 60 detik) memakai maskot 3D Sobi.\nIdentitas Kampus Aktif:\n- Brand: ${cfg.brand}\n- Kampus: ${cfg.campusName} (${cfg.campusCity})\n- Default CTA Keyword: ${cfg.defaultCta}\n- Tema Visual: ${pickedTheme}\n- Urutan Scene Wajib (${pickedBlueprint.length} scene): ${pickedBlueprint.join(' -> ')}\n\nTUGAS:\n1. Dari daftar tren & berita digital Indonesia hari ini, PILIH 1 tren/isu digital/AI/karier/pendidikan paling relevan, jadikan HOOK pembuka viral di scene 1, lalu arahkan secara natural ke solusi kuliah di ${cfg.campusName}.\n2. Buat ${pickedBlueprint.length} scene sesuai urutan archetype di atas (setiap scene captionText 11-16 kata, pisahkan captionText & ttsText fonetik Indonesia).\n3. Semua field icon WAJIB memakai slug pendek: rocket, award, wallet, clock, map-pin, users, briefcase, graduation-cap, trending-up, check-circle, shield-check, alert, x, shield-off, file-text, dollar-sign, laptop, cpu, sparkles, crown, terminal.\n4. Skema data archetype: RecruiterInbox, WindingRoadmap, FlipDeck3D, SkillRadarChart, BeforeAfterWipe, BentoGrid, StatCounterHero, ChatMythBuster, TerminalCommand, PodiumRanking, ChecklistTicket, SobiStageOutro.\n5. Sertakan objek \"socialMeta\" siap upload ke YouTube Shorts, TikTok, dan Instagram Reels:\n   - pickedTrend, viralHook, ytTitle (maks 95 char + #Shorts), ytDescription, ytTags (array), tiktokCaption (maks 200 char + hashtag), igCaption (ajakan komen \"${cfg.defaultCta}\" + hashtag).\n6. Output HANYA JSON valid: { title, brand, theme: \"${pickedTheme}\", showMascot: true, scenes: [...], socialMeta: {...} }.`;\n}\n\nconst trendListText = combinedTrends.map((t, i) => `${i + 1}. ${t}`).join('\\n') || '1. Perkembangan AI dan kebutuhan skill digital di dunia kerja';\n\nconst geminiBody = {\n  systemInstruction: { parts: [{ text: sysPrompt }] },\n  contents: [{\n    role: 'user',\n    parts: [{ text: `Daftar Tren & Berita Digital Indonesia Hari Ini:\\n${trendListText}\\n\\nPilih 1 tren terbaik, buat hook viral + storyboard ${targetDurSec} detik + metadata socialMedia lengkap untuk ${cfg.campusName}.` }]\n  }],\n  generationConfig: {\n    temperature: 0.85,\n    responseMimeType: 'application/json'\n  }\n};\n\nreturn [{ json: { engine, combinedTrends, geminiBody } }];"
+      },
+      "id": "auto-merge-trends",
+      "name": "Code: Merge Trends & Build Gemini Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "key",
+              "value": "YOUR_GEMINI_API_KEY"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.geminiBody) }}",
+        "options": {}
+      },
+      "id": "auto-gemini",
+      "name": "Gemini: Pick Trend & Build Storyboard",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1220,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawText = $input.first().json?.candidates?.[0]?.content?.parts?.[0]?.text;\nif (!rawText) {\n  throw new Error('Gemini tidak mengembalikan output JSON.');\n}\nconst cleaned = rawText.replace(/^```json\\s*|```$/g, '').trim();\nconst plan = JSON.parse(cleaned);\nif (!Array.isArray(plan.scenes) || plan.scenes.length === 0) {\n  throw new Error('Field scenes kosong pada JSON Gemini.');\n}\n\nconst cfg = $('Set: Auto-Trend Config').first().json;\nconst engine = $('Code: Merge Trends & Build Gemini Prompt').first().json.engine === 'hyperframes' ? 'hyperframes' : 'remotion';\nconst jobId = `${cfg.campusId}-auto-${Date.now().toString(36)}`;\n\nconst rawSocial = plan.socialMeta && typeof plan.socialMeta === 'object' ? plan.socialMeta : {};\nconst socialMeta = {\n  pickedTrend: String(rawSocial.pickedTrend || plan.title || 'Tren Digital Hari Ini'),\n  viralHook: String(rawSocial.viralHook || plan.scenes[0]?.captionText || ''),\n  ytTitle: String(rawSocial.ytTitle || `${plan.title || 'Tips Karier Digital'} #Shorts`).slice(0, 98),\n  ytDescription: String(rawSocial.ytDescription || `${plan.title}\\n\\nInfo kuliah: ${cfg.campusName} (${cfg.brand})\\n#Shorts #Kuliahbsiaja #UBSI`),\n  ytTags: Array.isArray(rawSocial.ytTags) ? rawSocial.ytTags : ['Kuliahbsiaja', 'UBSI', 'AI', 'Karier', 'Shorts'],\n  tiktokCaption: String(rawSocial.tiktokCaption || `${plan.title} — Ketik ${cfg.defaultCta}! #Kuliahbsiaja #UBSI #EdTech`).slice(0, 220),\n  igCaption: String(rawSocial.igCaption || `${plan.title}\\n\\nKomen \"${cfg.defaultCta}\" untuk info beasiswa ${cfg.campusName}!\\n#Kuliahbsiaja #UBSI #ReelsEdukasi`),\n};\n\nplan.engine = engine;\nplan.campusId = cfg.campusId;\nplan.campusName = cfg.campusName;\nplan.campusCity = cfg.campusCity;\nplan.brand = plan.brand || cfg.brand;\n\nconst dispatchBody = {\n  event_type: 'render-video',\n  client_payload: {\n    jobId,\n    engine,\n    chatId: cfg.adminChatId || null,\n    campusId: cfg.campusId,\n    campusName: cfg.campusName,\n    campusCity: cfg.campusCity,\n    callbackUrl: cfg.callbackUrl,\n    callbackToken: cfg.callbackToken,\n    socialMeta,\n    plan,\n  },\n};\n\nreturn [{ json: { jobId, engine, cfg, socialMeta, plan, dispatchBody } }];"
+      },
+      "id": "auto-parse",
+      "name": "Code: Parse Trend Plan & Dispatch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.github.com/repos/' + $json.cfg.githubOwner + '/' + $json.cfg.githubRepo + '/dispatches' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_GITHUB_PAT"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "X-GitHub-Api-Version",
+              "value": "2022-11-28"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.dispatchBody) }}",
+        "options": {}
+      },
+      "id": "auto-gh-dispatch",
+      "name": "GitHub: Trigger Actions Render",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1660,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Set: Auto-Trend Config').item.json.adminChatId }}",
+        "text": "={{ '🔥 [Auto-Trend] Topik dipilih: ' + $('Code: Parse Trend Plan & Dispatch').item.json.socialMeta.pickedTrend + '\\n🪝 Hook: ' + $('Code: Parse Trend Plan & Dispatch').item.json.socialMeta.viralHook + '\\n🎬 Engine: ' + $('Code: Parse Trend Plan & Dispatch').item.json.engine.toUpperCase() + ' (ID: ' + $('Code: Parse Trend Plan & Dispatch').item.json.jobId + ')\\n⏳ Sedang render di GitHub Actions...' }}",
+        "additionalFields": {}
+      },
+      "id": "auto-tg-started",
+      "name": "Telegram: Notify Admin Trend Started",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1880,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "auto-trend-ready",
+        "options": {
+          "binaryPropertyName": "data"
+        }
+      },
+      "id": "auto-webhook",
+      "name": "Webhook: Auto-Trend Ready",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        120,
+        680
+      ],
+      "webhookId": "a1c3e5f7-8b2d-4e6a-9c1f-202600000201"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-ok",
+              "leftValue": "={{ String($json.body.ok) }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "cond-tok",
+              "leftValue": "={{ $json.headers['x-callback-token'] }}",
+              "rightValue": "93ac27ef23559831e89fb636ab02f7de",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "auto-if-ok",
+      "name": "Verify Token & Render OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        360,
+        680
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\nconst body = item.json.body || {};\nlet social = {};\ntry {\n  social = typeof body.socialMeta === 'string' ? JSON.parse(body.socialMeta) : (body.socialMeta || {});\n} catch {\n  social = {};\n}\n\nconst title = String(body.title || 'Video Edukasi Kampus');\nconst campusName = String(body.campusName || body.campusId || 'Kampus');\nconst sizeBytes = Number(body.sizeBytes || item.binary?.data?.fileSize || 0);\n\nconst preparedSocial = {\n  pickedTrend: String(social.pickedTrend || title),\n  viralHook: String(social.viralHook || ''),\n  ytTitle: String(social.ytTitle || `${title} #Shorts`).slice(0, 98),\n  ytDescription: String(social.ytDescription || `${title} - ${campusName}\\n#Shorts #Kuliahbsiaja`),\n  ytTags: Array.isArray(social.ytTags) ? social.ytTags.join(',') : 'Kuliahbsiaja,UBSI,Shorts,Edukasi',\n  tiktokCaption: String(social.tiktokCaption || `${title} #Kuliahbsiaja #UBSI`).slice(0, 220),\n  igCaption: String(social.igCaption || `${title} - ${campusName} #Kuliahbsiaja #Reels`),\n};\n\nreturn [{\n  json: {\n    jobId: body.jobId,\n    campusId: body.campusId,\n    campusName,\n    chatId: body.chatId,\n    title,\n    durationSec: body.durationSec,\n    sizeBytes,\n    social: preparedSocial,\n  },\n  binary: item.binary,\n}];"
+      },
+      "id": "auto-prep-social",
+      "name": "Code: Prepare Social Metadata",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "video",
+        "operation": "upload",
+        "title": "={{ $json.social.ytTitle }}",
+        "regionCode": "ID",
+        "categoryId": "27",
+        "binaryPropertyName": "data",
+        "options": {
+          "description": "={{ $json.social.ytDescription }}",
+          "privacyStatus": "public",
+          "tags": "={{ $json.social.ytTags }}",
+          "selfDeclaredMadeForKids": false
+        }
+      },
+      "id": "auto-yt-upload",
+      "name": "YouTube: Upload Shorts",
+      "type": "n8n-nodes-base.youTube",
+      "typeVersion": 1,
+      "position": [
+        880,
+        420
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.tiktokapis.com/v2/post/publish/video/init/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_TIKTOK_ACCESS_TOKEN"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json; charset=UTF-8"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ post_info: { title: $json.social.tiktokCaption, privacy_level: 'SELF_ONLY', disable_duet: false, disable_comment: false, disable_stitch: false }, source_info: { source: 'FILE_UPLOAD', video_size: $json.sizeBytes, chunk_size: $json.sizeBytes, total_chunk_count: 1 } }) }}",
+        "options": {}
+      },
+      "id": "auto-tt-init",
+      "name": "TikTok: Init Video Upload",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        600
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const initRes = $input.first().json;\nconst prepItem = $('Code: Prepare Social Metadata').first();\nconst sizeBytes = Number(prepItem.json.sizeBytes || 0);\nconst uploadUrl = initRes?.data?.upload_url || '';\nif (!uploadUrl) {\n  throw new Error('TikTok upload_url kosong — cek TIKTOK_ACCESS_TOKEN atau izin video.upload/video.publish.');\n}\nreturn [{\n  json: {\n    uploadUrl,\n    publishId: initRes?.data?.publish_id || '',\n    sizeBytes,\n    contentRange: `bytes 0-${Math.max(0, sizeBytes - 1)}/${sizeBytes}`,\n  },\n  binary: prepItem.binary,\n}];"
+      },
+      "id": "auto-tt-attach",
+      "name": "Code: Attach MP4 for TikTok",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        600
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $json.uploadUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "video/mp4"
+            },
+            {
+              "name": "Content-Range",
+              "value": "={{ $json.contentRange }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {}
+      },
+      "id": "auto-tt-put",
+      "name": "TikTok: Upload MP4 Binary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        600
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "YOUR_PUBLIC_MP4_UPLOAD_URL",
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {}
+      },
+      "id": "auto-ig-host",
+      "name": "Media Host: Upload Public MP4",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        780
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/YOUR_IG_BUSINESS_USER_ID/media",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "media_type",
+              "value": "REELS"
+            },
+            {
+              "name": "video_url",
+              "value": "={{ $json.url || $json.data?.url || $json.secure_url }}"
+            },
+            {
+              "name": "caption",
+              "value": "={{ $('Code: Prepare Social Metadata').item.json.social.igCaption }}"
+            },
+            {
+              "name": "access_token",
+              "value": "YOUR_META_ACCESS_TOKEN"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "auto-ig-create",
+      "name": "IG: Create Reels Container",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        780
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "amount": 25,
+        "unit": "seconds"
+      },
+      "id": "auto-ig-wait",
+      "name": "Wait: IG Video Processing (25s)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        780
+      ],
+      "webhookId": "b2d4f6a8-9c3e-4f7b-8d2e-202600000202"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/YOUR_IG_BUSINESS_USER_ID/media_publish",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "creation_id",
+              "value": "={{ $('IG: Create Reels Container').item.json.id }}"
+            },
+            {
+              "name": "access_token",
+              "value": "YOUR_META_ACCESS_TOKEN"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "auto-ig-publish",
+      "name": "IG: Publish Reels",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        780
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Code: Prepare Social Metadata').item.json.chatId }}",
+        "text": "={{ '📢 [Auto-Publish Selesai] ' + $('Code: Prepare Social Metadata').item.json.title + ' (' + $('Code: Prepare Social Metadata').item.json.durationSec + 's)\\n• YouTube Shorts / TikTok / IG Reels sudah diproses. Cek dashboard atau Execution log n8n untuk ID postingan.' }}",
+        "additionalFields": {}
+      },
+      "id": "auto-tg-done",
+      "name": "Telegram: Notify Publish Status",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.body.chatId }}",
+        "text": "={{ '❌ [Auto-Trend] Render gagal: ' + ($json.body.error || 'Token tidak cocok atau error render') }}",
+        "additionalFields": {}
+      },
+      "id": "auto-tg-err",
+      "name": "Telegram: Notify Render Error",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        600,
+        860
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule: Daily Auto Trend": {
+      "main": [
+        [
+          {
+            "node": "Set: Auto-Trend Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: Auto-Trend Config": {
+      "main": [
+        [
+          {
+            "node": "HTTP: Fetch Google Trends ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP: Fetch Google Trends ID": {
+      "main": [
+        [
+          {
+            "node": "HTTP: Fetch Digital & AI News ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP: Fetch Digital & AI News ID": {
+      "main": [
+        [
+          {
+            "node": "Code: Merge Trends & Build Gemini Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Merge Trends & Build Gemini Prompt": {
+      "main": [
+        [
+          {
+            "node": "Gemini: Pick Trend & Build Storyboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini: Pick Trend & Build Storyboard": {
+      "main": [
+        [
+          {
+            "node": "Code: Parse Trend Plan & Dispatch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Parse Trend Plan & Dispatch": {
+      "main": [
+        [
+          {
+            "node": "GitHub: Trigger Actions Render",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GitHub: Trigger Actions Render": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Notify Admin Trend Started",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: Auto-Trend Ready": {
+      "main": [
+        [
+          {
+            "node": "Verify Token & Render OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Token & Render OK?": {
+      "main": [
+        [
+          {
+            "node": "Code: Prepare Social Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram: Notify Render Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Prepare Social Metadata": {
+      "main": [
+        [
+          {
+            "node": "YouTube: Upload Shorts",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "TikTok: Init Video Upload",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Media Host: Upload Public MP4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "YouTube: Upload Shorts": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Notify Publish Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TikTok: Init Video Upload": {
+      "main": [
+        [
+          {
+            "node": "Code: Attach MP4 for TikTok",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Attach MP4 for TikTok": {
+      "main": [
+        [
+          {
+            "node": "TikTok: Upload MP4 Binary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Media Host: Upload Public MP4": {
+      "main": [
+        [
+          {
+            "node": "IG: Create Reels Container",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IG: Create Reels Container": {
+      "main": [
+        [
+          {
+            "node": "Wait: IG Video Processing (25s)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait: IG Video Processing (25s)": {
+      "main": [
+        [
+          {
+            "node": "IG: Publish Reels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

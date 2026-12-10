@@ -92,6 +92,7 @@ function buildManualTestPlan() {
       callbackUrl: '',
       callbackToken: '',
       telegramToken: '',
+      socialMeta: null,
       ttsProvider: undefined,
       plan: {
         engine: 'hyperframes',
@@ -176,6 +177,7 @@ function buildManualTestPlan() {
     callbackUrl: '',
     callbackToken: '',
     telegramToken: '',
+    socialMeta: null,
     ttsProvider: undefined,
     plan: {
       engine: 'remotion',
@@ -254,6 +256,7 @@ function loadJobPayload() {
             callbackUrl: typeof parsed.callbackUrl === 'string' ? parsed.callbackUrl.trim() : '',
             callbackToken: typeof parsed.callbackToken === 'string' ? parsed.callbackToken.trim() : '',
             telegramToken: typeof parsed.telegramToken === 'string' ? parsed.telegramToken.trim() : '',
+            socialMeta: parsed.socialMeta && typeof parsed.socialMeta === 'object' ? parsed.socialMeta : null,
             ttsProvider:
               typeof (parsed.ttsProvider || parsed.plan.ttsProvider) === 'string'
                 ? String(parsed.ttsProvider || parsed.plan.ttsProvider).trim()
@@ -461,15 +464,24 @@ async function main() {
       `[render-ci] Render complete: ${outMp4} (${(result.sizeBytes / 1024 / 1024).toFixed(2)} MB, ${result.durationSec}s)`
     );
 
+    let deliveredAny = false;
     if (telegramToken && job.chatId) {
-      await sendTelegramVideo({
-        token: telegramToken,
-        chatId: job.chatId,
-        mp4Path: result.finalMp4Path,
-        jobId: job.jobId,
-        caption: `✅ [${result.campusName || job.campusId}] ${result.title} (${result.durationSec}s)`,
-      });
-    } else if (job.callbackUrl) {
+      try {
+        await sendTelegramVideo({
+          token: telegramToken,
+          chatId: job.chatId,
+          mp4Path: result.finalMp4Path,
+          jobId: job.jobId,
+          caption: `✅ [${result.campusName || job.campusId}] ${result.title} (${result.durationSec}s)`,
+        });
+        deliveredAny = true;
+      } catch (tgErr) {
+        if (!job.callbackUrl) throw tgErr;
+        console.warn(`[render-ci] Telegram preview warning (continuing callback): ${redactTokens(tgErr.message)}`);
+      }
+    }
+
+    if (job.callbackUrl) {
       const mp4Buffer = fs.readFileSync(result.finalMp4Path);
       await postCallbackWithRetry(job.callbackUrl, job.callbackToken, () => {
         const form = new FormData();
@@ -482,10 +494,14 @@ async function main() {
         form.append('brand', String(result.brand));
         form.append('durationSec', String(result.durationSec));
         form.append('sizeBytes', String(result.sizeBytes));
+        form.append('socialMeta', JSON.stringify(job.socialMeta || {}));
         form.append('data', new Blob([mp4Buffer], { type: 'video/mp4' }), `${job.jobId}.mp4`);
         return form;
       });
-    } else {
+      deliveredAny = true;
+    }
+
+    if (!deliveredAny) {
       console.log('[render-ci] No Telegram token/chatId or callbackUrl provided; saved MP4 as artifact only.');
     }
   } catch (err) {
@@ -502,7 +518,8 @@ async function main() {
       } catch (tgErr) {
         console.error('[render-ci] Failed sending Telegram error message:', redactTokens(tgErr.message));
       }
-    } else if (job.callbackUrl) {
+    }
+    if (job.callbackUrl) {
       try {
         await postCallbackWithRetry(job.callbackUrl, job.callbackToken, () => {
           const form = new FormData();
